@@ -1,34 +1,78 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel Go + Vue — szablon developerski
 
-## About Laravel
+Aplikacja używa Laravel Go, Inertii, Vue 3, TypeScript i Tailwind CSS. Środowisko Docker Compose jest przeznaczone do pracy lokalnej.
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## Uruchomienie
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+Wymagany jest Docker Engine z wtyczką Compose. Skopiuj `.env.example` do `.env`, a następnie ustaw w nim identyfikatory swojego użytkownika WSL. Sprawdzisz je komendą `id -u` oraz `id -g`; dla większości nowych instalacji oba wynoszą `1000`:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```dotenv
+LOCAL_UID=1000
+LOCAL_GID=1000
+```
 
-## Learning Laravel
+Uruchom kontenery z katalogu projektu:
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+```bash
+docker compose up -d --build
+```
 
-## Code of Conduct
+Przy pierwszym uruchomieniu pobierane są obrazy i zależności, więc start może potrwać kilka minut. Kontener Go uruchamia migracje podczas startu. Jeżeli `APP_KEY` w `.env` jest pusty, wygeneruj go poleceniem:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+docker compose exec app go run . key:generate
+```
 
-## Security Vulnerabilities
+Otwórz [aplikację](http://localhost:8000). Porty i dane dostępowe można zmienić w `.env`. Po zmianie ustawień Compose lub UID/GID przebuduj i uruchom kontenery ponownie przez `docker compose up -d --build`.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Usługi i porty
 
-## License
+| Usługa | Domyślny adres | Zadanie |
+| --- | --- | --- |
+| `app` | http://localhost:8000 | Laravel Go i odpowiedzi Inertii |
+| `vite` | http://localhost:5173 | Serwer developerski Vue, TypeScript i CSS |
+| `postgres` | localhost:5432 | PostgreSQL, baza aplikacji |
+| `pgadmin` | http://localhost:5050 | Panel przeglądania i edycji bazy |
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Porty są dostępne wyłącznie lokalnie. Dane PostgreSQL i ustawienia pgAdmin znajdują się w wolumenach Dockera i przetrwają `docker compose down`.
+
+Zaloguj się do pgAdmin wartościami `PGADMIN_DEFAULT_EMAIL` i `PGADMIN_DEFAULT_PASSWORD` z `.env`. Połączenie z PostgreSQL jest dodawane automatycznie; rozwiń **Servers → PostgreSQL (Docker Compose) → Databases**. Inny klient bazy na hoście może użyć `localhost`, portu `POSTGRES_PORT` oraz wartości `POSTGRES_DB`, `POSTGRES_USER` i `POSTGRES_PASSWORD`. W sieci Compose host bazy to `postgres`, port `5432`.
+
+PostgreSQL i pgAdmin tworzą użytkowników tylko podczas inicjalizacji pustych wolumenów. Późniejsza zmiana haseł w `.env` nie zmieni automatycznie istniejących kont; zaktualizuj je osobno. Domyślne dane dostępowe służą wyłącznie do lokalnego developmentu.
+
+## Codzienna praca
+
+Air obserwuje pliki Go, formatuje pliki wymagające `gofmt` i uruchamia aplikację ponownie przez `go run .`. Vite obsługuje zmiany frontendu. Kod projektu jest montowany do kontenerów, więc zmiany są widoczne od razu. Kontenery Go i Vite pracują z UID i GID ustawionymi w `.env`, także dla komend tworzących pliki. Ich wolumeny pamięci podręcznej i zależności są oddzielne dla każdej pary UID/GID. Po zmianie użytkownika lub identyfikatorów przebuduj obraz. Istniejące pliki utworzone wcześniej przez roota mogą wymagać osobnej zmiany właściciela.
+
+```bash
+docker compose ps                   # stan usług
+docker compose logs -f app vite    # logi aplikacji i frontendu
+docker compose down                 # zatrzymanie bez usuwania danych
+```
+
+## Komendy aplikacji
+
+Laravel CLI nie jest wymagane: komendy projektu uruchamiaj przez `go run .` w kontenerze `app`.
+
+```bash
+docker compose exec app go run . list
+docker compose exec app go run . help migrate
+docker compose exec app go run . migrate
+docker compose exec app go run . migrate:status
+docker compose exec app go run . make:migration create_posts_table
+docker compose exec app go run . route:list
+docker compose exec app go run . db:seed
+```
+
+Po dodaniu migracji do działającej aplikacji uruchom `migrate` ręcznie; Air nie wykonuje migracji. `migrate:fresh` usuwa wszystkie tabele i dane przed ponownym wykonaniem migracji.
+
+```bash
+docker compose exec app go test ./...       # testy Go
+docker compose exec app go vet ./...        # analiza Go
+docker compose exec vite npm run types:check # typy Vue/TypeScript
+docker compose exec vite npm run check       # formatowanie i lint
+docker compose exec vite npm run build       # build frontendu
+docker compose exec postgres psql -U laravel -d laravel # SQL (domyślne dane)
+```
+
+W `psql` komenda `\dt` pokazuje tabele, a `\q` kończy sesję. Przy zmienionych danych PostgreSQL użyj wartości z `.env` zamiast `laravel`.

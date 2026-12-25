@@ -1,0 +1,11 @@
+root = "."
+tmp_dir = "/tmp/laravel-air"
+[build]
+cmd = "gofmt -l $(find . -name '*.go' -not -path './node_modules/*' -not -path './storage/*') | xargs -r gofmt -w"
+full_bin = "go run ."
+include_ext = ["go"]
+include_file = ["go.mod", "go.sum", ".env"]
+exclude_dir = ["node_modules", "public", "storage", "bootstrap/ssr"]
+delay = 500
+send_interrupt = true
+kill_delay = "20s"
