@@ -1,58 +1,73 @@
-# Laravel Go + Vue — szablon developerski
+# Laravel Go + Vue development template
 
-Aplikacja używa Laravel Go, Inertii, Vue 3, TypeScript i Tailwind CSS. Środowisko Docker Compose jest przeznaczone do pracy lokalnej.
+A development template built with Laravel Go, Inertia, Vue 3, TypeScript, and Tailwind CSS. Docker Compose provides the local development environment.
 
-## Uruchomienie
+## Versions
 
-Wymagany jest Docker Engine z wtyczką Compose. Skopiuj `.env.example` do `.env`, a następnie ustaw w nim identyfikatory swojego użytkownika WSL. Sprawdzisz je komendą `id -u` oraz `id -g`; dla większości nowych instalacji oba wynoszą `1000`:
+| Component | Configured version | Version currently running |
+| --- | --- | --- |
+| Laravel Go | `go.laravel.com` v0.5.0 | 0.5.0 |
+| Go | 1.27 (`golang:1.27`) | 1.27.5 |
+| Node.js | 24 (`node:24`) | 24.24.0 |
+| npm | Bundled with `node:24` | 11.21.3 |
+| PostgreSQL | 17 (`postgres:17`) | 17.12 |
+| pgAdmin 4 | 9 (`dpage/pgadmin4:9`) | 9.20 |
+
+The Docker images use major or minor version tags rather than fixed patch versions. Rebuilding with newer images can change the running patch versions and the bundled npm version. Frontend package versions are recorded in `package-lock.json`.
+
+## Getting started
+
+Docker Engine and the Docker Compose plugin are required. Copy `.env.example` to `.env`, then set the UID and GID of your local user in `.env`. On Linux or WSL, check them with `id -u` and `id -g`; both are commonly `1000`:
 
 ```dotenv
 LOCAL_UID=1000
 LOCAL_GID=1000
 ```
 
-Uruchom kontenery z katalogu projektu:
+Start the containers from the project directory:
 
 ```bash
 docker compose up -d --build
 ```
 
-Przy pierwszym uruchomieniu pobierane są obrazy i zależności, więc start może potrwać kilka minut. Kontener Go uruchamia migracje podczas startu. Jeżeli `APP_KEY` w `.env` jest pusty, wygeneruj go poleceniem:
+The first startup downloads images and dependencies, so it may take a few minutes. The Go container runs pending migrations when it starts. If `APP_KEY` in `.env` is empty, generate it with:
 
 ```bash
 docker compose exec app go run . key:generate
 ```
 
-Otwórz [aplikację](http://localhost:8000). Porty i dane dostępowe można zmienić w `.env`. Po zmianie ustawień Compose lub UID/GID przebuduj i uruchom kontenery ponownie przez `docker compose up -d --build`.
+Open the [application](http://localhost:8000). Ports and credentials can be changed in `.env`. After changing Compose settings or the UID/GID, rebuild and restart the containers with `docker compose up -d --build`.
 
-## Usługi i porty
+## Services and ports
 
-| Usługa | Domyślny adres | Zadanie |
+| Service | Default address | Purpose |
 | --- | --- | --- |
-| `app` | http://localhost:8000 | Laravel Go i odpowiedzi Inertii |
-| `vite` | http://localhost:5173 | Serwer developerski Vue, TypeScript i CSS |
-| `postgres` | localhost:5432 | PostgreSQL, baza aplikacji |
-| `pgadmin` | http://localhost:5050 | Panel przeglądania i edycji bazy |
+| `app` | http://localhost:8000 | Laravel Go and Inertia responses |
+| `vite` | http://localhost:5173 | Vue, TypeScript, and CSS development server |
+| `postgres` | localhost:5432 | PostgreSQL application database |
+| `pgadmin` | http://localhost:5050 | Database administration interface |
 
-Porty są dostępne wyłącznie lokalnie. Dane PostgreSQL i ustawienia pgAdmin znajdują się w wolumenach Dockera i przetrwają `docker compose down`.
+Ports are bound to localhost. PostgreSQL data and pgAdmin settings are stored in Docker volumes and persist after `docker compose down`.
 
-Zaloguj się do pgAdmin wartościami `PGADMIN_DEFAULT_EMAIL` i `PGADMIN_DEFAULT_PASSWORD` z `.env`. Połączenie z PostgreSQL jest dodawane automatycznie; rozwiń **Servers → PostgreSQL (Docker Compose) → Databases**. Inny klient bazy na hoście może użyć `localhost`, portu `POSTGRES_PORT` oraz wartości `POSTGRES_DB`, `POSTGRES_USER` i `POSTGRES_PASSWORD`. W sieci Compose host bazy to `postgres`, port `5432`.
+Log in to pgAdmin with `PGADMIN_DEFAULT_EMAIL` and `PGADMIN_DEFAULT_PASSWORD` from `.env`. The PostgreSQL connection is added automatically; expand **Servers → PostgreSQL (Docker Compose) → Databases** to browse the database. A database client on the host can use `localhost`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`. Within the Compose network, the database host is `postgres` on port `5432`.
 
-PostgreSQL i pgAdmin tworzą użytkowników tylko podczas inicjalizacji pustych wolumenów. Późniejsza zmiana haseł w `.env` nie zmieni automatycznie istniejących kont; zaktualizuj je osobno. Domyślne dane dostępowe służą wyłącznie do lokalnego developmentu.
+PostgreSQL and pgAdmin create their initial users only when their volumes are first initialized. Changing credentials in `.env` later does not automatically update existing accounts; update them separately. The default credentials are intended only for local development.
 
-## Codzienna praca
+## Development workflow
 
-Air obserwuje pliki Go, formatuje pliki wymagające `gofmt` i uruchamia aplikację ponownie przez `go run .`. Vite obsługuje zmiany frontendu. Kod projektu jest montowany do kontenerów, więc zmiany są widoczne od razu. Kontenery Go i Vite pracują z UID i GID ustawionymi w `.env`, także dla komend tworzących pliki. Ich wolumeny pamięci podręcznej i zależności są oddzielne dla każdej pary UID/GID. Po zmianie użytkownika lub identyfikatorów przebuduj obraz. Istniejące pliki utworzone wcześniej przez roota mogą wymagać osobnej zmiany właściciela.
+Air watches Go files, runs `gofmt` on files that need formatting, and restarts the application with `go run .`. Vite serves frontend changes. The project directory is mounted into the containers, so source changes are visible immediately.
+
+The Go and Vite containers run with the UID and GID configured in `.env`, including for commands that create files. Their cache and dependency volumes are separate for each UID/GID pair. Rebuild the images after changing these identifiers. Existing files created by root before this configuration was introduced may need their ownership corrected separately.
 
 ```bash
-docker compose ps                   # stan usług
-docker compose logs -f app vite    # logi aplikacji i frontendu
-docker compose down                 # zatrzymanie bez usuwania danych
+docker compose ps                # Show service status
+docker compose logs -f app vite  # Follow application and frontend logs
+docker compose down              # Stop services without deleting data
 ```
 
-## Komendy aplikacji
+## Application commands
 
-Laravel CLI nie jest wymagane: komendy projektu uruchamiaj przez `go run .` w kontenerze `app`.
+The Laravel CLI is not required for this project. Run application commands with `go run .` in the `app` container:
 
 ```bash
 docker compose exec app go run . list
@@ -64,15 +79,15 @@ docker compose exec app go run . route:list
 docker compose exec app go run . db:seed
 ```
 
-Po dodaniu migracji do działającej aplikacji uruchom `migrate` ręcznie; Air nie wykonuje migracji. `migrate:fresh` usuwa wszystkie tabele i dane przed ponownym wykonaniem migracji.
+After adding a migration while the application is running, run `migrate` manually; Air does not run migrations. `migrate:fresh` drops all tables and their data before running migrations again.
 
 ```bash
-docker compose exec app go test ./...       # testy Go
-docker compose exec app go vet ./...        # analiza Go
-docker compose exec vite npm run types:check # typy Vue/TypeScript
-docker compose exec vite npm run check       # formatowanie i lint
-docker compose exec vite npm run build       # build frontendu
-docker compose exec postgres psql -U laravel -d laravel # SQL (domyślne dane)
+docker compose exec app go test ./...                    # Run Go tests
+docker compose exec app go vet ./...                     # Analyze Go code
+docker compose exec vite npm run types:check              # Check Vue/TypeScript types
+docker compose exec vite npm run check                    # Check formatting and lint
+docker compose exec vite npm run build                    # Build frontend assets
+docker compose exec postgres psql -U laravel -d laravel   # Open SQL shell with default credentials
 ```
 
-W `psql` komenda `\dt` pokazuje tabele, a `\q` kończy sesję. Przy zmienionych danych PostgreSQL użyj wartości z `.env` zamiast `laravel`.
+In `psql`, use `\dt` to list tables and `\q` to exit. If you changed the PostgreSQL credentials, use the values from `.env` instead of `laravel`.
